@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "browser-bridge": {
+      "command": "python3",
+      "args": ["/home/zuo/GameCode/ai-news/browser-bridge/mcp/server.py"],
+      "env": {}
+    }
+  }
+}

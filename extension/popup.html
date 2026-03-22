@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>Browser Bridge</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 13px;
+      background: #1a1a2e;
+      color: #e0e0e0;
+      width: 340px;
+      padding: 16px;
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .header .dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      background: #555;
+      flex-shrink: 0;
+      transition: background 0.3s;
+    }
+    .header .dot.connected  { background: #4ade80; box-shadow: 0 0 6px #4ade80aa; }
+    .header .dot.connecting { background: #facc15; box-shadow: 0 0 6px #facc15aa; }
+    .header .dot.error      { background: #f87171; box-shadow: 0 0 6px #f87171aa; }
+
+    .header h1 { font-size: 14px; font-weight: 600; color: #c8b5f5; flex: 1; }
+    #status-text { font-size: 11px; color: #888; }
+
+    /* Section */
+    .section-title {
+      font-size: 11px;
+      font-weight: 600;
+      color: #888;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 8px;
+    }
+
+    /* Presets list */
+    #presets-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+
+    .preset-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: #16213e;
+      border: 1px solid #2a2a4a;
+      border-radius: 8px;
+      padding: 7px 10px;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .preset-item:hover { background: #1e2a4e; border-color: #7c6fcd; }
+    .preset-item.active {
+      border-color: #7c6fcd;
+      background: #1e1a3e;
+    }
+
+    .preset-radio {
+      width: 14px; height: 14px;
+      border-radius: 50%;
+      border: 2px solid #555;
+      flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      transition: border-color 0.2s;
+    }
+    .preset-item.active .preset-radio { border-color: #7c6fcd; }
+    .preset-item.active .preset-radio::after {
+      content: "";
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: #7c6fcd;
+    }
+
+    .preset-info { flex: 1; min-width: 0; }
+    .preset-name { font-weight: 600; color: #d0c8ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .preset-url  { font-size: 11px; color: #666; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .preset-del {
+      background: none; border: none; color: #555;
+      font-size: 15px; cursor: pointer; padding: 2px 4px;
+      border-radius: 4px; line-height: 1;
+      transition: color 0.2s, background 0.2s;
+    }
+    .preset-del:hover { color: #f87171; background: #2a1a1a; }
+
+    /* Add form */
+    .add-form {
+      background: #16213e;
+      border: 1px solid #2a2a4a;
+      border-radius: 8px;
+      padding: 10px;
+      margin-bottom: 14px;
+    }
+    .add-form .row { display: flex; gap: 6px; margin-bottom: 6px; }
+    .add-form .row:last-child { margin-bottom: 0; }
+
+    input[type="text"] {
+      flex: 1;
+      background: #0f0f23;
+      border: 1px solid #2a2a4a;
+      border-radius: 6px;
+      padding: 5px 8px;
+      color: #e0e0e0;
+      font-size: 12px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    input[type="text"]:focus { border-color: #7c6fcd; }
+    input[type="text"]::placeholder { color: #444; }
+
+    /* Buttons */
+    .btn {
+      border: none; border-radius: 6px; cursor: pointer;
+      font-size: 12px; font-weight: 600; padding: 5px 12px;
+      transition: opacity 0.2s, transform 0.1s;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn:disabled { opacity: 0.4; cursor: default; }
+
+    .btn-primary { background: #7c6fcd; color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: #9a8de0; }
+
+    .btn-connect { background: #1d4ed8; color: #fff; width: 100%; padding: 8px; font-size: 13px; }
+    .btn-connect:hover:not(:disabled) { background: #2563eb; }
+
+    /* Footer info */
+    .current-info {
+      font-size: 11px; color: #555;
+      text-align: center;
+      margin-top: 10px;
+      word-break: break-all;
+    }
+    .current-info span { color: #7c6fcd; }
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <div class="dot" id="status-dot"></div>
+  <h1>Browser Bridge</h1>
+  <span id="status-text">检查中…</span>
+</div>
+
+<div class="section-title">选择连接</div>
+<div id="presets-list">
+  <!-- 动态渲染 -->
+</div>
+
+<div class="section-title">添加预设</div>
+<div class="add-form">
+  <div class="row">
+    <input type="text" id="new-name" placeholder="名称（如：远端服务器）" />
+  </div>
+  <div class="row">
+    <input type="text" id="new-url" placeholder="ws://host:8765" />
+    <button class="btn btn-primary" id="btn-add">添加</button>
+  </div>
+</div>
+
+<button class="btn btn-connect" id="btn-connect">重新连接</button>
+
+<div class="current-info" id="current-info"></div>
+
+<script src="popup.js"></script>
+</body>
+</html>

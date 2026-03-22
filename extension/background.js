@@ -5,11 +5,25 @@
  * commands to browser tabs via chrome.tabs / chrome.scripting APIs.
  */
 
-const DAEMON_WS_URL = "ws://localhost:8765";
+const DEFAULT_WS_URL = "ws://localhost:8765";
 const RECONNECT_DELAY = 3000; // ms
 
 let ws = null;
 let reconnectTimer = null;
+let currentWsUrl = DEFAULT_WS_URL; // active endpoint, overridable via popup
+
+// ---------------------------------------------------------------------------
+// Storage helpers
+// ---------------------------------------------------------------------------
+
+/** Load the persisted active URL (falls back to DEFAULT_WS_URL). */
+async function loadActiveUrl() {
+  return new Promise((resolve) => {
+    chrome.storage.local.get("activeUrl", (data) => {
+      resolve(data.activeUrl || DEFAULT_WS_URL);
+    });
+  });
+}
 
 // ---------------------------------------------------------------------------
 // WebSocket connection management
@@ -18,8 +32,8 @@ let reconnectTimer = null;
 function connect() {
   if (ws && ws.readyState === WebSocket.OPEN) return;
 
-  console.log("[BrowserBridge] Connecting to daemon:", DAEMON_WS_URL);
-  ws = new WebSocket(DAEMON_WS_URL);
+  console.log("[BrowserBridge] Connecting to daemon:", currentWsUrl);
+  ws = new WebSocket(currentWsUrl);
 
   ws.onopen = () => {
     console.log("[BrowserBridge] Connected to daemon");
@@ -545,8 +559,39 @@ async function pressKeyDebugger(tabId, key) {
 // Bootstrap
 // ---------------------------------------------------------------------------
 
-// Connect immediately on load
-connect();
+// ---------------------------------------------------------------------------
+// Message handler from popup
+// ---------------------------------------------------------------------------
+
+chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+  if (msg.type === "GET_STATUS") {
+    const s = ws ? ["CONNECTING", "OPEN", "CLOSING", "CLOSED"][ws.readyState] : "CLOSED";
+    sendResponse({ wsState: s, url: currentWsUrl });
+    return true;
+  }
+
+  if (msg.type === "SET_WS_URL") {
+    const newUrl = msg.url || DEFAULT_WS_URL;
+    if (newUrl === currentWsUrl && ws && ws.readyState === WebSocket.OPEN) {
+      sendResponse({ wsState: "OPEN", url: currentWsUrl });
+      return true;
+    }
+    // Disconnect current and reconnect to new URL
+    currentWsUrl = newUrl;
+    if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+    if (ws) { ws.onclose = null; ws.close(); ws = null; }
+    connect();
+    const s = ws ? ["CONNECTING", "OPEN", "CLOSING", "CLOSED"][ws.readyState] : "CONNECTING";
+    sendResponse({ wsState: s, url: currentWsUrl });
+    return true;
+  }
+});
+
+// Connect immediately on load (using stored URL if available)
+loadActiveUrl().then((url) => {
+  currentWsUrl = url;
+  connect();
+});
 
 // Service workers can be suspended; use alarms to keep alive
 chrome.alarms.create("keepAlive", { periodInMinutes: 0.4 });
