@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "browser-bridge": {
+      "command": "python3",
+      "args": ["/Users/zuozuo/Code/browser-bridge/mcp/server.py"],
+      "env": {
+        "BROWSER_BRIDGE_HOST": "http://localhost:8766"
+      }
+    }
+  }
+}

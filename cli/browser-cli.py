@@ -7,6 +7,8 @@ Usage:
     browser-cli tabs                           List all open tabs
     browser-cli tab <tab_id>                   Get info about a tab
     browser-cli navigate <url> [--tab <id>]    Navigate to a URL
+    browser-cli new-tab [<url>]                Open a new tab
+    browser-cli close-tab [--tab <id>]         Close a tab
     browser-cli read [--tab <id>] [--selector <sel>] [--mode text|html|metadata]
     browser-cli exec <script> [--tab <id>]     Execute JavaScript
     browser-cli click <selector> [--tab <id>]  Click an element
@@ -86,6 +88,18 @@ def cmd_new_tab(args):
     if args.url:
         data["url"] = args.url
     print_json(api_post("/new-tab", data))
+
+
+def cmd_close_tab(args):
+    data = {}
+    if args.tab:
+        data["tabId"] = args.tab
+    result = api_post("/close-tab", data)
+    inner = result.get("result", result)
+    if inner.get("closed"):
+        print(f"Closed tab [{inner.get('id')}] {inner.get('title', '')}")
+    else:
+        print_json(result)
 
 
 def cmd_navigate(args):
@@ -197,6 +211,10 @@ def main():
     p = sub.add_parser("new-tab", help="Open a new tab")
     p.add_argument("url", nargs="?", help="URL to open (optional)")
 
+    # close-tab
+    p = sub.add_parser("close-tab", help="Close a tab")
+    p.add_argument("--tab", type=int, help="Tab ID (default: active tab)")
+
     # navigate
     p = sub.add_parser("navigate", help="Navigate to a URL")
     p.add_argument("url")
@@ -261,6 +279,7 @@ def main():
         "tabs": cmd_tabs,
         "tab": cmd_tab,
         "new-tab": cmd_new_tab,
+        "close-tab": cmd_close_tab,
         "navigate": cmd_navigate,
         "read": cmd_read,
         "exec": cmd_exec,

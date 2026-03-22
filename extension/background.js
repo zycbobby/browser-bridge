@@ -98,6 +98,8 @@ async function dispatch(action, params) {
       return await listTabs();
     case "new_tab":
       return await newTab(params.url);
+    case "close_tab":
+      return await closeTab(params.tabId);
     case "get_tab_info":
       return await getTabInfo(params.tabId);
     case "navigate":
@@ -167,6 +169,14 @@ async function newTab(url) {
   if (url) opts.url = url;
   const tab = await chrome.tabs.create(opts);
   return { id: tab.id, url: tab.url || url, title: tab.title };
+}
+
+async function closeTab(tabId) {
+  const id = await resolveTabId(tabId);
+  const tab = await chrome.tabs.get(id);
+  const info = { id: tab.id, url: tab.url, title: tab.title };
+  await chrome.tabs.remove(id);
+  return { closed: true, ...info };
 }
 
 async function getTabInfo(tabId) {

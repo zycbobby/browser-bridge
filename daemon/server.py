@@ -140,6 +140,14 @@ async def handle_new_tab(request: web.Request) -> web.Response:
     return web.json_response(result)
 
 
+async def handle_close_tab(request: web.Request) -> web.Response:
+    """POST /close-tab - Close a tab."""
+    body = await request.json()
+    tab_id = body.get("tabId")
+    result = await send_to_extension("close_tab", {"tabId": tab_id})
+    return web.json_response(result)
+
+
 async def handle_read_page(request: web.Request) -> web.Response:
     """POST /read-page - Read page content (text, HTML, or selected elements)."""
     body = await request.json()
@@ -300,6 +308,7 @@ def create_http_app() -> web.Application:
     app.router.add_get("/tabs/{tab_id}", handle_tab_info)
     app.router.add_post("/navigate", handle_navigate)
     app.router.add_post("/new-tab", handle_new_tab)
+    app.router.add_post("/close-tab", handle_close_tab)
     app.router.add_post("/read-page", handle_read_page)
     app.router.add_post("/execute", handle_execute)
     app.router.add_post("/click", handle_click)
